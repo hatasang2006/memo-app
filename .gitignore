@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+server.log
+*.png
+*.jpg
+screenshot_*
+mobile_*
+test_*
+recording_test*
+swipe_test*
+final_mobile*
+layout_fix*
+*.egg-info/
+.cache/
+whisper_cache/
+/tmp/

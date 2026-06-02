@@ -1,0 +1,1719 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#1c1c1e">
+    <meta name="format-detection" content="telephone=no">
+    <title>语音备忘录</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --bg-primary: #1c1c1e;
+            --bg-secondary: #2c2c2e;
+            --bg-card: #3a3a3c;
+            --accent: #5e9c8a;
+            --accent-light: #7bb8a6;
+            --text-primary: #ffffff;
+            --text-secondary: #8e8e93;
+            --text-tertiary: #636366;
+            --border: #3a3a3c;
+            --danger: #ff453a;
+            --success: #30d158;
+            --warning: #ff9f0a;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            height: 100vh;
+            height: 100dvh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            -webkit-tap-highlight-color: transparent;
+            -webkit-user-select: none;
+            user-select: none;
+            overscroll-behavior: contain;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+        }
+
+        /* ===== 顶部导航 ===== */
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 16px;
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border);
+            flex-shrink: 0;
+            z-index: 10;
+        }
+        .header-left, .header-right {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            min-width: auto;
+        }
+        .header-right { justify-content: flex-end; }
+        .header-title {
+            font-size: 15px;
+            font-weight: 600;
+            text-align: center;
+            flex: 1;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .header-btn {
+            width: 36px;
+            height: 36px;
+            min-width: 44px; min-height: 44px;
+            border-radius: 10px;
+            background: var(--bg-card);
+            border: none;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 16px;
+            transition: all 0.2s;
+            touch-action: manipulation;
+        }
+        .header-btn:active { background: var(--accent); transform: scale(0.95); }
+        .header-btn.today-btn {
+            width: auto;
+            padding: 0 10px;
+            font-size: 13px;
+            border-radius: 16px;
+            background: var(--accent);
+        }
+        .header-btn.today-btn:active { background: var(--accent-light); }
+        .header-btn.book-btn { font-size: 18px; }
+
+        /* ===== 主内容区 ===== */
+        .main-content {
+            flex: 1;
+            overflow-y: auto;
+            overflow-x: hidden;
+            padding: 16px;
+            -webkit-overflow-scrolling: touch;
+        }
+        .main-content::-webkit-scrollbar { width: 0; }
+
+        /* ===== 统计栏 ===== */
+        .stats-bar {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 8px;
+            background: var(--bg-card);
+            border-radius: 24px;
+            padding: 10px 20px;
+            margin-bottom: 16px;
+            font-size: 14px;
+            flex-wrap: wrap;
+        }
+        .stats-bar .stat-item { display: flex; align-items: center; gap: 6px; }
+        .stats-bar .stat-num { color: var(--accent); font-weight: 700; font-size: 16px; }
+        .stats-bar .stat-label { color: var(--text-secondary); }
+        .stats-bar .stat-divider { color: var(--text-tertiary); }
+
+        /* ===== 空状态 ===== */
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 60px 20px;
+            text-align: center;
+        }
+        .empty-state .icon { font-size: 64px; margin-bottom: 16px; opacity: 0.8; }
+        .empty-state .title { font-size: 18px; color: var(--text-secondary); margin-bottom: 8px; }
+        .empty-state .subtitle { font-size: 14px; color: var(--text-tertiary); }
+
+        /* ===== 任务列表 ===== */
+        .task-list { display: flex; flex-direction: column; gap: 10px; }
+        .task-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: var(--bg-card);
+            border-radius: 14px;
+            padding: 14px 16px;
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+        .task-item:active { transform: scale(0.98); }
+        .task-item .task-num {
+            color: var(--accent);
+            font-weight: 700;
+            font-size: 15px;
+            min-width: 28px;
+        }
+        .task-item .task-content {
+            flex: 1;
+            font-size: 15px;
+            line-height: 1.5;
+            word-break: break-all;
+        }
+        .task-item.completed .task-content {
+            text-decoration: line-through;
+            color: var(--text-tertiary);
+        }
+        .task-item .task-status {
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 500;
+            cursor: pointer;
+            white-space: nowrap;
+            border: 1px solid transparent;
+        }
+        .task-status.todo { background: rgba(94,156,138,0.2); color: var(--accent); border-color: var(--accent); }
+        .task-status.doing { background: rgba(255,159,10,0.2); color: var(--warning); border-color: var(--warning); }
+        .task-status.done { background: rgba(48,209,88,0.2); color: var(--success); border-color: var(--success); }
+        .task-item .task-delete {
+            width: 24px; height: 24px;
+            border-radius: 50%;
+            background: transparent;
+            border: none;
+            color: var(--text-tertiary);
+            font-size: 18px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            line-height: 1;
+        }
+        .task-item .task-delete:active { color: var(--danger); }
+
+        /* ===== 月览视图 ===== */
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 6px;
+        }
+        .calendar-weekday {
+            text-align: center;
+            font-size: 13px;
+            color: var(--text-tertiary);
+            padding: 8px 0;
+            font-weight: 500;
+        }
+        .calendar-day {
+            aspect-ratio: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: var(--bg-card);
+            border-radius: 12px;
+            font-size: 15px;
+            font-weight: 500;
+            cursor: pointer;
+            position: relative;
+            transition: all 0.2s;
+            min-height: 48px;
+        }
+        .calendar-day:active { transform: scale(0.95); }
+        .calendar-day.other-month { color: var(--text-tertiary); background: transparent; }
+        .calendar-day.today { background: var(--accent); color: #fff; }
+        .calendar-day.selected { box-shadow: 0 0 0 2px var(--accent); }
+        .calendar-day .day-dots {
+            display: flex;
+            gap: 3px;
+            margin-top: 3px;
+            height: 5px;
+        }
+        .calendar-day .day-dot {
+            width: 5px; height: 5px;
+            border-radius: 50%;
+        }
+        .calendar-day .day-dot.todo { background: var(--accent); }
+        .calendar-day .day-dot.doing { background: var(--warning); }
+        .calendar-day .day-dot.done { background: var(--success); }
+
+        /* ===== 年览视图 ===== */
+        .year-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+        }
+        .year-month-card {
+            background: var(--bg-card);
+            border-radius: 16px;
+            padding: 20px 12px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .year-month-card:active { transform: scale(0.97); }
+        .year-month-card .month-name {
+            font-size: 17px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+        .year-month-card .month-stats {
+            font-size: 13px;
+            color: var(--text-secondary);
+        }
+        .year-month-card .month-bar {
+            width: 100%;
+            height: 4px;
+            background: var(--bg-secondary);
+            border-radius: 2px;
+            margin-top: 10px;
+            overflow: hidden;
+        }
+        .year-month-card .month-bar-fill {
+            height: 100%;
+            background: var(--accent);
+            border-radius: 2px;
+            transition: width 0.3s;
+        }
+
+        /* ===== 搜索视图 ===== */
+        .search-box {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+        .search-input {
+            flex: 1;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 12px 16px;
+            color: var(--text-primary);
+            font-size: 15px;
+            outline: none;
+        }
+        .search-input:focus { border-color: var(--accent); }
+        .search-btn {
+            background: var(--accent);
+            border: none;
+            border-radius: 12px;
+            padding: 0 20px;
+            color: #fff;
+            font-size: 15px;
+            cursor: pointer;
+        }
+        .search-btn:active { background: var(--accent-light); }
+        .search-result-date {
+            font-size: 13px;
+            color: var(--accent);
+            margin: 16px 0 8px;
+            font-weight: 600;
+        }
+
+        /* ===== 底部输入区 ===== */
+        .input-area {
+            background: var(--bg-secondary);
+            border-top: 1px solid var(--border);
+            padding: 10px 12px;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            z-index: 10;
+        }
+        .mic-btn {
+            width: 48px; height: 48px;
+            border-radius: 50%;
+            background: var(--accent);
+            border: none;
+            color: #fff;
+            font-size: 22px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: all 0.2s;
+            position: relative;
+            touch-action: none;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+        .mic-btn:active { transform: scale(0.93); }
+        .mic-btn.recording {
+            background: var(--danger);
+            animation: pulse 1s infinite;
+            transform: scale(1.08);
+        }
+        @keyframes pulse {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(255,69,58,0.5); }
+            50% { box-shadow: 0 0 0 12px rgba(255,69,58,0); }
+        }
+        .mic-btn .record-hint {
+            position: absolute;
+            bottom: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--bg-card);
+            color: var(--text-secondary);
+            font-size: 11px;
+            padding: 4px 10px;
+            border-radius: 8px;
+            white-space: nowrap;
+            margin-bottom: 8px;
+            opacity: 0.75;
+            transition: all 0.2s;
+            pointer-events: none;
+            font-weight: 400;
+        }
+        .mic-btn.recording .record-hint {
+            background: var(--danger);
+            color: #fff;
+            opacity: 1;
+            font-weight: 600;
+        }
+
+        /* 录音取消区域 */
+        .cancel-zone {
+            position: fixed;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 200px;
+            padding: 10px 20px;
+            text-align: center;
+            border-radius: 24px;
+            font-size: 13px;
+            font-weight: 600;
+            pointer-events: none;
+            opacity: 0;
+            transition: all 0.25s;
+            z-index: 50;
+            color: var(--text-secondary);
+            background: var(--bg-card);
+        }
+        .cancel-zone.show {
+            opacity: 0.9;
+        }
+        .cancel-zone.cancelling {
+            background: var(--danger);
+            color: #fff;
+            opacity: 1;
+        }
+
+        .mic-btn.cancelling {
+            background: var(--text-tertiary) !important;
+            animation: none !important;
+            transform: scale(0.9);
+        }
+        .mic-btn.cancelling .record-hint {
+            background: var(--text-tertiary);
+            color: #fff;
+            font-weight: 600;
+        }
+
+        .text-input-wrap {
+            flex: 1;
+            position: relative;
+        }
+        .text-input {
+            width: 100%;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            padding: 12px 16px;
+            color: var(--text-primary);
+            font-size: 16px;
+            outline: none;
+        }
+        .text-input:focus { border-color: var(--accent); }
+        .text-input::placeholder { color: var(--text-tertiary); }
+
+        .send-btn {
+            width: 48px; height: 48px;
+            border-radius: 50%;
+            background: var(--accent);
+            border: none;
+            color: #fff;
+            font-size: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: all 0.2s;
+            touch-action: manipulation;
+        }
+        .send-btn:active { transform: scale(0.93); background: var(--accent-light); }
+        .send-btn:disabled { background: var(--text-tertiary); cursor: not-allowed; }
+
+        /* ===== 底部导航 ===== */
+        .bottom-nav {
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            background: var(--bg-secondary);
+            border-top: 1px solid var(--border);
+            padding: 6px 0 calc(10px + env(safe-area-inset-bottom, 4px));
+            flex-shrink: 0;
+        }
+        .nav-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 3px;
+            background: none;
+            border: none;
+            color: var(--text-tertiary);
+            font-size: 11px;
+            cursor: pointer;
+            padding: 6px 18px;
+            transition: all 0.2s;
+            touch-action: manipulation;
+            min-height: 48px;
+            justify-content: center;
+        }
+        .nav-item .nav-icon { font-size: 24px; }
+        .nav-item.active { color: var(--accent); }
+        .nav-item:active { color: var(--accent-light); }
+
+        /* ===== 弹窗 ===== */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.7);
+            display: none;
+            align-items: flex-end;
+            justify-content: center;
+            z-index: 100;
+            animation: fadeIn 0.2s;
+        }
+        .modal-overlay.show { display: flex; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        .modal-content {
+            background: var(--bg-secondary);
+            border-radius: 24px 24px 0 0;
+            width: 100%;
+            max-height: 80vh;
+            padding: 20px;
+            animation: slideUp 0.3s;
+            overflow-y: auto;
+        }
+        @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+        .modal-title { font-size: 18px; font-weight: 600; }
+        .modal-close {
+            background: var(--bg-card);
+            border: none;
+            color: var(--text-primary);
+            width: 32px; height: 32px;
+            border-radius: 50%;
+            font-size: 18px;
+            cursor: pointer;
+        }
+
+        .confirm-text {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 14px;
+            color: var(--text-primary);
+            font-size: 15px;
+            width: 100%;
+            min-height: 80px;
+            resize: vertical;
+            outline: none;
+            margin-bottom: 16px;
+            font-family: inherit;
+            line-height: 1.6;
+        }
+        .confirm-text:focus { border-color: var(--accent); }
+
+        .parsed-info {
+            background: var(--bg-primary);
+            border-radius: 12px;
+            padding: 12px;
+            margin-bottom: 16px;
+            font-size: 13px;
+            color: var(--text-secondary);
+        }
+        .parsed-info .parsed-label { color: var(--accent); font-weight: 600; }
+
+        .modal-actions {
+            display: flex;
+            gap: 10px;
+        }
+        .modal-btn {
+            flex: 1;
+            padding: 14px;
+            border-radius: 12px;
+            border: none;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .modal-btn.cancel { background: var(--bg-card); color: var(--text-primary); }
+        .modal-btn.confirm { background: var(--accent); color: #fff; }
+        .modal-btn:active { opacity: 0.8; }
+
+        /* 上传音频替代方式 */
+        .upload-hint {
+            text-align: center;
+            font-size: 12px;
+            color: var(--text-tertiary);
+            margin-top: 6px;
+        }
+        .file-input { display: none; }
+
+        /* 录音波纹 */
+        .wave-container {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 3px;
+            height: 30px;
+            margin-bottom: 12px;
+        }
+        .wave-bar {
+            width: 4px;
+            background: var(--accent);
+            border-radius: 2px;
+            animation: wave 0.5s ease-in-out infinite alternate;
+        }
+        .wave-bar:nth-child(1) { height: 8px; animation-delay: 0s; }
+        .wave-bar:nth-child(2) { height: 16px; animation-delay: 0.1s; }
+        .wave-bar:nth-child(3) { height: 24px; animation-delay: 0.2s; }
+        .wave-bar:nth-child(4) { height: 16px; animation-delay: 0.3s; }
+        .wave-bar:nth-child(5) { height: 8px; animation-delay: 0.4s; }
+        @keyframes wave {
+            from { transform: scaleY(0.5); }
+            to { transform: scaleY(1); }
+        }
+
+        /* 转写中提示 */
+        .transcribing-tip {
+            text-align: center;
+            color: var(--accent);
+            font-size: 14px;
+            margin-bottom: 12px;
+        }
+
+        /* 响应式 */
+        @media (min-width: 768px) {
+            body { max-width: 430px; margin: 0 auto; border-left: 1px solid var(--border); border-right: 1px solid var(--border); }
+        }
+    </style>
+</head>
+<body>
+    <!-- 顶部导航 -->
+    <header class="header">
+        <div class="header-left">
+            <button class="header-btn" id="btnPrev">&#9664;</button>
+        </div>
+        <div class="header-title" id="headerTitle">2026年6月2日 周二</div>
+        <div class="header-right">
+            <button class="header-btn" id="btnNext">&#9654;</button>
+            <button class="header-btn book-btn" id="btnBook" title="专属词库">&#128214;</button>
+            <button class="header-btn today-btn" id="btnToday">今天</button>
+        </div>
+    </header>
+
+    <!-- 主内容 -->
+    <main class="main-content" id="mainContent">
+        <!-- 内容动态渲染 -->
+    </main>
+
+    <!-- 底部输入区 -->
+    <div class="input-area" id="inputArea">
+        <button class="mic-btn" id="btnMic">
+            <span>&#127908;</span>
+            <span class="record-hint" id="recordHint">按住说话</span>
+        </button>
+        <div class="cancel-zone" id="cancelZone">↑ 上滑取消</div>
+        <div class="text-input-wrap">
+            <input type="text" class="text-input" id="textInput" placeholder="输入任务，或按住 🎤 说话...">
+        </div>
+        <button class="send-btn" id="btnSend">&#9654;</button>
+        <input type="file" class="file-input" id="fileInput" accept="audio/*">
+    </div>
+
+    <!-- 底部导航 -->
+    <nav class="bottom-nav">
+        <button class="nav-item active" data-view="day">
+            <span class="nav-icon">&#128197;</span>
+            <span>今日</span>
+        </button>
+        <button class="nav-item" data-view="month">
+            <span class="nav-icon">&#128198;</span>
+            <span>月览</span>
+        </button>
+        <button class="nav-item" data-view="year">
+            <span class="nav-icon">&#128200;</span>
+            <span>年览</span>
+        </button>
+        <button class="nav-item" data-view="search">
+            <span class="nav-icon">&#128269;</span>
+            <span>搜索</span>
+        </button>
+    </nav>
+
+    <!-- 确认弹窗 -->
+    <div class="modal-overlay" id="confirmModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <span class="modal-title">&#128214; 确认备忘录内容</span>
+                <button class="modal-close" id="modalClose">&times;</button>
+            </div>
+            <div class="transcribing-tip" id="transcribingTip" style="display:none;">
+                <div class="wave-container">
+                    <div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div>
+                </div>
+                <div>Whisper 转写中，请稍候...</div>
+            </div>
+            <textarea class="confirm-text" id="confirmText" placeholder="转写内容将显示在这里，您可以修改后确认..."></textarea>
+            <div class="parsed-info" id="parsedInfo"></div>
+            <div class="modal-actions">
+                <button class="modal-btn cancel" id="modalCancel">取消</button>
+                <button class="modal-btn confirm" id="modalConfirm">确认添加</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 词库弹窗 -->
+    <div class="modal-overlay" id="dictModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <span class="modal-title">&#128214; 专属词库 · 纠正规则</span>
+                <button class="modal-close" id="dictClose">&times;</button>
+            </div>
+            <p style="font-size:13px;color:var(--text-secondary);margin-bottom:12px;">转写后自动替换。格式：错误词 &rarr; 正确词</p>
+            <div id="dictList" style="margin-bottom:12px;max-height:200px;overflow-y:auto;"></div>
+            <div style="display:flex;gap:10px;margin-bottom:12px;">
+                <input type="text" class="text-input" id="dictWrong" placeholder="错误词" style="flex:1;margin-bottom:0;">
+                <span style="align-self:center;color:var(--text-secondary);">&rarr;</span>
+                <input type="text" class="text-input" id="dictRight" placeholder="正确词" style="flex:1;margin-bottom:0;">
+            </div>
+            <button class="modal-btn confirm" id="dictAdd" style="width:100%;margin-bottom:12px;">添加规则</button>
+            <button class="modal-btn cancel" id="dictCloseBtn" style="width:100%;">关闭</button>
+        </div>
+    </div>
+
+<script>
+(function() {
+'use strict';
+
+// ===================== 状态管理 =====================
+const state = {
+    view: 'day',        // day | month | year | search
+    currentDate: new Date(),
+    selectedDate: new Date(),
+    tasks: [],
+    dict: [],           // 专属词库 {wrong, right}
+    nextId: 1,
+    isRecording: false,
+    mediaRecorder: null,
+    recordedChunks: [],
+    searchQuery: ''
+};
+
+// 中文数字映射
+const CN_NUMS = {
+    '零':0,'一':1,'二':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9,'十':10,
+    '十一':11,'十二':12,'十三':13,'十四':14,'十五':15,'十六':16,'十七':17,'十八':18,'十九':19,
+    '二十':20,'二十一':21,'二十二':22,'二十三':23,'二十四':24,'二十五':25,'二十六':26,
+    '二十七':27,'二十八':28,'二十九':29,'三十':30,'三十一':31
+};
+const CN_MONTHS = {
+    '一':1,'二':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9,'十':10,'十一':11,'十二':12,
+    '正月':1,'腊月':12
+};
+const WEEKDAYS = ['周日','周一','周二','周三','周四','周五','周六'];
+
+// ===================== localStorage =====================
+function loadData() {
+    try {
+        const raw = localStorage.getItem('memoAppData');
+        if (raw) {
+            const data = JSON.parse(raw);
+            state.tasks = data.tasks || [];
+            state.dict = data.dict || [];
+            state.nextId = data.nextId || 1;
+        }
+    } catch(e) { console.error('loadData error', e); }
+}
+function saveData() {
+    localStorage.setItem('memoAppData', JSON.stringify({
+        tasks: state.tasks,
+        dict: state.dict,
+        nextId: state.nextId
+    }));
+}
+
+// ===================== 日期解析 =====================
+function parseChineseNumber(str) {
+    // 处理"二十三" -> 23, "十" -> 10, "二十" -> 20
+    if (!str) return NaN;
+    if (/^\d+$/.test(str)) return parseInt(str);
+    // 直接查表
+    if (CN_NUMS[str] !== undefined) return CN_NUMS[str];
+    // 尝试解析 二十一 -> 20+1
+    let result = 0;
+    const match = str.match(/^([一二三四五六七八九十]+?)十([一二三四五六七八九]?)$/);
+    if (match) {
+        const ten = match[1] ? (CN_NUMS[match[1]] || parseInt(match[1])) : 1;
+        const unit = match[2] ? (CN_NUMS[match[2]] || 0) : 0;
+        return ten * 10 + unit;
+    }
+    if (str.startsWith('十')) {
+        const unit = str.slice(1);
+        return 10 + (CN_NUMS[unit] || parseInt(unit) || 0);
+    }
+    return NaN;
+}
+
+function parseDateFromText(text, baseDate) {
+    const now = baseDate || new Date();
+    const year = now.getFullYear();
+    const txt = text.replace(/\s+/g, '');
+
+    // 1. 今天/今日/现在
+    if (/今天|今日|现在|此刻/.test(txt)) {
+        return normalizeDate(now);
+    }
+
+    // 2. 明天/明日
+    if (/明天|明日/.test(txt)) {
+        const d = new Date(now);
+        d.setDate(d.getDate() + 1);
+        return normalizeDate(d);
+    }
+
+    // 3. 后天
+    if (/后天/.test(txt)) {
+        const d = new Date(now);
+        d.setDate(d.getDate() + 2);
+        return normalizeDate(d);
+    }
+
+    // 4. 大后天
+    if (/大后天/.test(txt)) {
+        const d = new Date(now);
+        d.setDate(d.getDate() + 3);
+        return normalizeDate(d);
+    }
+
+    // 5. 下周X
+    const weekMatch = txt.match(/下(?:周|礼拜|星期)([一二三四五六日天])/);
+    if (weekMatch) {
+        const targetDay = '日天一二三四五六'.indexOf(weekMatch[1]) % 7;
+        const d = new Date(now);
+        d.setDate(d.getDate() + 7);
+        while (d.getDay() !== targetDay) d.setDate(d.getDate() + 1);
+        return normalizeDate(d);
+    }
+
+    // 6. 阿拉伯数字日期: 6月30日 / 6月30号 / 2026年6月30日
+    const arabicMatch = txt.match(/(?:(\d{4})年)?(\d{1,2})月(\d{1,2})[日号]/);
+    if (arabicMatch) {
+        const y = arabicMatch[1] ? parseInt(arabicMatch[1]) : year;
+        const m = parseInt(arabicMatch[2]) - 1;
+        const day = parseInt(arabicMatch[3]);
+        return normalizeDate(new Date(y, m, day));
+    }
+
+    // 7. 中文数字日期: 六月三十日 / 六月三十号 / 六月三十
+    const cnMatch = txt.match(/([正一二三四五六七八九十腊]{1,2})月([一二三四五六七八九十百千万亿零廿卅]{1,3})[日号]?/);
+    if (cnMatch) {
+        const monthStr = cnMatch[1];
+        const dayStr = cnMatch[2];
+        let m;
+        if (CN_MONTHS[monthStr] !== undefined) {
+            m = CN_MONTHS[monthStr] - 1;
+        } else {
+            m = parseChineseNumber(monthStr) - 1;
+        }
+        const day = parseChineseNumber(dayStr);
+        if (!isNaN(m) && !isNaN(day) && day >= 1 && day <= 31) {
+            return normalizeDate(new Date(year, m, day));
+        }
+    }
+
+    // 8. 只说了X号/X日（默认为本月）
+    const dayOnly = txt.match(/(\d{1,2})[日号]/);
+    if (dayOnly) {
+        const day = parseInt(dayOnly[1]);
+        const d = new Date(year, now.getMonth(), day);
+        if (d < now) {
+            // 如果日期已过，可能是下个月
+            d.setMonth(d.getMonth() + 1);
+        }
+        return normalizeDate(d);
+    }
+    const cnDayOnly = txt.match(/([一二三四五六七八九十廿卅]{1,3})[日号]/);
+    if (cnDayOnly) {
+        const day = parseChineseNumber(cnDayOnly[1]);
+        if (!isNaN(day) && day >= 1 && day <= 31) {
+            const d = new Date(year, now.getMonth(), day);
+            if (d < now) d.setMonth(d.getMonth() + 1);
+            return normalizeDate(d);
+        }
+    }
+
+    // 默认今天
+    return normalizeDate(now);
+}
+
+function normalizeDate(d) {
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+}
+function sameDate(a, b) {
+    return a.getFullYear() === b.getFullYear() &&
+           a.getMonth() === b.getMonth() &&
+           a.getDate() === b.getDate();
+}
+function dateKey(d) {
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function formatDate(d) {
+    return `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日 ${WEEKDAYS[d.getDay()]}`;
+}
+function formatDateShort(d) {
+    return `${d.getMonth()+1}月${d.getDate()}日`;
+}
+function formatMonth(d) {
+    return `${d.getFullYear()}年${d.getMonth()+1}月`;
+}
+function formatYear(d) {
+    return `${d.getFullYear()}年`;
+}
+
+// ===================== 优先级解析 =====================
+function detectPriority(text) {
+    const t = text.toLowerCase();
+    // 紧急 (3)
+    if (/紧急|十万火急|刻不容缓|马上|立即|立刻|赶紧|快点|必须今天|今天必须|deadline|截止|逾期|急/.test(t)) return 3;
+    // 高 (2)
+    if (/重要|务必|必须|不能忘|别忘|记得|提醒|优先|关键/.test(t)) return 2;
+    // 普通 (1)
+    return 1;
+}
+function priorityLabel(p) {
+    return p === 3 ? '紧急' : p === 2 ? '重要' : '普通';
+}
+
+// ===================== 词库纠正 =====================
+function applyDict(text) {
+    let result = text;
+    for (const rule of state.dict) {
+        if (rule.wrong && rule.right) {
+            result = result.split(rule.wrong).join(rule.right);
+        }
+    }
+    return result;
+}
+
+// ===================== 任务CRUD =====================
+function addTask(text, dateOverride) {
+    const date = dateOverride || parseDateFromText(text);
+    const priority = detectPriority(text);
+    const task = {
+        id: state.nextId++,
+        text: text,
+        date: dateKey(date),
+        priority: priority,
+        status: 'todo', // todo | doing | done
+        createdAt: Date.now()
+    };
+    state.tasks.push(task);
+    saveData();
+    return task;
+}
+function deleteTask(id) {
+    state.tasks = state.tasks.filter(t => t.id !== id);
+    saveData();
+}
+function toggleStatus(id) {
+    const task = state.tasks.find(t => t.id === id);
+    if (!task) return;
+    const cycle = { todo: 'doing', doing: 'done', done: 'todo' };
+    task.status = cycle[task.status];
+    saveData();
+}
+function getTasksByDate(d) {
+    const k = dateKey(d);
+    return state.tasks
+        .filter(t => t.date === k)
+        .sort((a, b) => {
+            if (b.priority !== a.priority) return b.priority - a.priority;
+            return a.createdAt - b.createdAt;
+        });
+}
+function getTasksByMonth(year, month) {
+    const prefix = `${year}-${String(month+1).padStart(2,'0')}`;
+    return state.tasks.filter(t => t.date.startsWith(prefix));
+}
+function getTasksByYear(year) {
+    return state.tasks.filter(t => t.date.startsWith(String(year)));
+}
+function getMonthStats(year, month) {
+    const tasks = getTasksByMonth(year, month);
+    const total = tasks.length;
+    const done = tasks.filter(t => t.status === 'done').length;
+    return { total, done };
+}
+
+// ===================== 渲染 =====================
+const $ = id => document.getElementById(id);
+
+function render() {
+    updateHeader();
+    const mc = $('mainContent');
+    mc.innerHTML = '';
+    if (state.view === 'day') renderDay(mc);
+    else if (state.view === 'month') renderMonth(mc);
+    else if (state.view === 'year') renderYear(mc);
+    else if (state.view === 'search') renderSearch(mc);
+}
+
+function updateHeader() {
+    const title = $('headerTitle');
+    if (state.view === 'day') title.textContent = formatDate(state.selectedDate);
+    else if (state.view === 'month') title.textContent = formatMonth(state.currentDate);
+    else if (state.view === 'year') title.textContent = formatYear(state.currentDate);
+    else if (state.view === 'search') title.textContent = '搜索备忘录';
+}
+
+function renderDay(container) {
+    const tasks = getTasksByDate(state.selectedDate);
+
+    // 统计栏
+    const total = tasks.length;
+    const todo = tasks.filter(t => t.status === 'todo').length;
+    const doing = tasks.filter(t => t.status === 'doing').length;
+    const done = tasks.filter(t => t.status === 'done').length;
+
+    const stats = document.createElement('div');
+    stats.className = 'stats-bar';
+    stats.innerHTML = `
+        <span class="stat-item"><span class="stat-label">共</span><span class="stat-num">${total}</span><span class="stat-label">项</span></span>
+        <span class="stat-divider">|</span>
+        <span class="stat-item"><span class="stat-label">待办</span><span class="stat-num">${todo}</span></span>
+        <span class="stat-divider">|</span>
+        <span class="stat-item"><span class="stat-label">进行中</span><span class="stat-num">${doing}</span></span>
+        <span class="stat-divider">|</span>
+        <span class="stat-item"><span class="stat-label">已完成</span><span class="stat-num">${done}</span></span>
+    `;
+    container.appendChild(stats);
+
+    if (tasks.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'empty-state';
+        empty.innerHTML = `
+            <div class="icon">&#128203;</div>
+            <div class="title">今日暂无任务</div>
+            <div class="subtitle">语音输入或打字添加任务</div>
+        `;
+        container.appendChild(empty);
+        return;
+    }
+
+    const list = document.createElement('div');
+    list.className = 'task-list';
+    tasks.forEach((task, idx) => {
+        const item = document.createElement('div');
+        item.className = 'task-item' + (task.status === 'done' ? ' completed' : '');
+        const statusClass = task.status === 'todo' ? 'todo' : task.status === 'doing' ? 'doing' : 'done';
+        const statusText = task.status === 'todo' ? '待办' : task.status === 'doing' ? '进行中' : '已完成';
+        item.innerHTML = `
+            <span class="task-num">${idx + 1}.</span>
+            <span class="task-content">${escapeHtml(task.text)}</span>
+            <span class="task-status ${statusClass}">${statusText}</span>
+            <button class="task-delete">&times;</button>
+        `;
+        item.querySelector('.task-status').addEventListener('click', e => {
+            e.stopPropagation();
+            toggleStatus(task.id);
+            render();
+        });
+        item.querySelector('.task-delete').addEventListener('click', e => {
+            e.stopPropagation();
+            if (confirm('确定删除这条备忘录吗？')) {
+                deleteTask(task.id);
+                render();
+            }
+        });
+        list.appendChild(item);
+    });
+    container.appendChild(list);
+}
+
+function renderMonth(container) {
+    const year = state.currentDate.getFullYear();
+    const month = state.currentDate.getMonth();
+    const firstDay = new Date(year, month, 1);
+    const lastDay = new Date(year, month + 1, 0);
+    const startOffset = firstDay.getDay(); // 0=周日
+
+    const grid = document.createElement('div');
+    grid.className = 'calendar-grid';
+
+    // 星期标题
+    '日一二三四五六'.split('').forEach(d => {
+        const el = document.createElement('div');
+        el.className = 'calendar-weekday';
+        el.textContent = d;
+        grid.appendChild(el);
+    });
+
+    // 上月填充
+    const prevLast = new Date(year, month, 0);
+    for (let i = startOffset - 1; i >= 0; i--) {
+        const day = prevLast.getDate() - i;
+        const el = document.createElement('div');
+        el.className = 'calendar-day other-month';
+        el.textContent = day;
+        grid.appendChild(el);
+    }
+
+    const today = normalizeDate(new Date());
+    // 当月
+    for (let d = 1; d <= lastDay.getDate(); d++) {
+        const date = new Date(year, month, d);
+        const el = document.createElement('div');
+        el.className = 'calendar-day';
+        if (sameDate(date, today)) el.classList.add('today');
+        if (sameDate(date, state.selectedDate)) el.classList.add('selected');
+
+        const dayNum = document.createElement('span');
+        dayNum.textContent = d;
+        el.appendChild(dayNum);
+
+        // 状态点
+        const tasks = getTasksByDate(date);
+        if (tasks.length > 0) {
+            const dots = document.createElement('div');
+            dots.className = 'day-dots';
+            const hasTodo = tasks.some(t => t.status === 'todo');
+            const hasDoing = tasks.some(t => t.status === 'doing');
+            const hasDone = tasks.some(t => t.status === 'done');
+            if (hasTodo) dots.innerHTML += '<span class="day-dot todo"></span>';
+            if (hasDoing) dots.innerHTML += '<span class="day-dot doing"></span>';
+            if (hasDone) dots.innerHTML += '<span class="day-dot done"></span>';
+            el.appendChild(dots);
+        }
+
+        el.addEventListener('click', () => {
+            state.selectedDate = date;
+            state.view = 'day';
+            updateNav();
+            render();
+        });
+        grid.appendChild(el);
+    }
+
+    // 下月填充
+    const remaining = (7 - ((startOffset + lastDay.getDate()) % 7)) % 7;
+    for (let d = 1; d <= remaining; d++) {
+        const el = document.createElement('div');
+        el.className = 'calendar-day other-month';
+        el.textContent = d;
+        grid.appendChild(el);
+    }
+
+    container.appendChild(grid);
+}
+
+function renderYear(container) {
+    const year = state.currentDate.getFullYear();
+    const grid = document.createElement('div');
+    grid.className = 'year-grid';
+
+    const monthNames = ['一月','二月','三月','四月','五月','六月','七月','八月','九月','十月','十一月','十二月'];
+    monthNames.forEach((name, idx) => {
+        const stats = getMonthStats(year, idx);
+        const card = document.createElement('div');
+        card.className = 'year-month-card';
+        const pct = stats.total > 0 ? Math.round((stats.done / stats.total) * 100) : 0;
+        card.innerHTML = `
+            <div class="month-name">${name}</div>
+            <div class="month-stats">${stats.total}项 / 完成${stats.done}项</div>
+            <div class="month-bar"><div class="month-bar-fill" style="width:${pct}%"></div></div>
+        `;
+        card.addEventListener('click', () => {
+            state.currentDate = new Date(year, idx, 1);
+            state.selectedDate = new Date(year, idx, 1);
+            state.view = 'month';
+            updateNav();
+            render();
+        });
+        grid.appendChild(card);
+    });
+    container.appendChild(grid);
+}
+
+function renderSearch(container) {
+    const box = document.createElement('div');
+    box.className = 'search-box';
+    box.innerHTML = `
+        <input type="text" class="search-input" id="searchInput" placeholder="输入关键词搜索..." value="${escapeHtml(state.searchQuery)}">
+        <button class="search-btn" id="searchBtn">搜索</button>
+    `;
+    container.appendChild(box);
+
+    const input = box.querySelector('#searchInput');
+    const btn = box.querySelector('#searchBtn');
+    const doSearch = () => {
+        state.searchQuery = input.value.trim();
+        render(); // 重新渲染搜索结果
+    };
+    btn.addEventListener('click', doSearch);
+    input.addEventListener('keypress', e => { if (e.key === 'Enter') doSearch(); });
+
+    if (!state.searchQuery) return;
+
+    // 按日期分组搜索结果
+    const results = state.tasks.filter(t => t.text.includes(state.searchQuery));
+    if (results.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'empty-state';
+        empty.innerHTML = `
+            <div class="icon">&#128269;</div>
+            <div class="title">未找到相关内容</div>
+            <div class="subtitle">换个关键词试试</div>
+        `;
+        container.appendChild(empty);
+        return;
+    }
+
+    // 按日期分组
+    const grouped = {};
+    results.forEach(t => {
+        if (!grouped[t.date]) grouped[t.date] = [];
+        grouped[t.date].push(t);
+    });
+
+    Object.keys(grouped).sort().forEach(dateStr => {
+        const [y, m, d] = dateStr.split('-').map(Number);
+        const date = new Date(y, m - 1, d);
+        const groupLabel = document.createElement('div');
+        groupLabel.className = 'search-result-date';
+        groupLabel.textContent = formatDate(date);
+        container.appendChild(groupLabel);
+
+        const list = document.createElement('div');
+        list.className = 'task-list';
+        grouped[dateStr].forEach(task => {
+            const item = document.createElement('div');
+            item.className = 'task-item' + (task.status === 'done' ? ' completed' : '');
+            const statusClass = task.status === 'todo' ? 'todo' : task.status === 'doing' ? 'doing' : 'done';
+            const statusText = task.status === 'todo' ? '待办' : task.status === 'doing' ? '进行中' : '已完成';
+            item.innerHTML = `
+                <span class="task-content">${escapeHtml(task.text)}</span>
+                <span class="task-status ${statusClass}">${statusText}</span>
+            `;
+            item.querySelector('.task-status').addEventListener('click', e => {
+                e.stopPropagation();
+                toggleStatus(task.id);
+                render();
+            });
+            item.addEventListener('click', () => {
+                state.selectedDate = date;
+                state.view = 'day';
+                updateNav();
+                render();
+            });
+            list.appendChild(item);
+        });
+        container.appendChild(list);
+    });
+}
+
+function updateNav() {
+    document.querySelectorAll('.nav-item').forEach(el => {
+        el.classList.toggle('active', el.dataset.view === state.view);
+    });
+}
+
+function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+}
+
+// ===================== 语音输入（纯录音+Whisper路线） =====================
+function getBestMimeType() {
+    const types = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/mpeg', 'audio/ogg;codecs=opus'];
+    for (const t of types) {
+        if (MediaRecorder.isTypeSupported(t)) return t;
+    }
+    return '';
+}
+
+// 录音计时
+let timerInterval = null;
+function startTimer() {
+    state.recordStartTime = Date.now();
+    updateTimer();
+    timerInterval = setInterval(updateTimer, 200);
+}
+function stopTimer() {
+    if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+}
+function updateTimer() {
+    const elapsed = Date.now() - (state.recordStartTime || Date.now());
+    const secs = Math.floor(elapsed / 1000);
+    const hint = $('recordHint');
+    if (hint) hint.textContent = `● 录音中 ${secs}s  松开结束`;
+}
+
+function setupMediaRecorder(stream) {
+    const mimeType = getBestMimeType();
+    const options = {};
+    if (mimeType && MediaRecorder.isTypeSupported(mimeType)) options.mimeType = mimeType;
+    const mr = new MediaRecorder(stream, options);
+    state.recordedChunks = [];
+    state.recordStartTime = 0;
+    mr.ondataavailable = e => {
+        if (e.data.size > 0) state.recordedChunks.push(e.data);
+    };
+    mr.onstop = async () => {
+        if (state._cancelRecording) {
+            state._cancelRecording = false;
+            return;
+        }
+        const blobType = mr.mimeType || 'audio/webm';
+        const blob = new Blob(state.recordedChunks, { type: blobType });
+        stopTimer();
+        await transcribeAudio(blob);
+    };
+    mr.onerror = () => {
+        stopRecording();
+        showTranscribeError('录音出错，请重试。');
+    };
+    return mr;
+}
+
+function startRecordingNow() {
+    if (!state.mediaRecorder) return;
+    state.recordedChunks = [];
+    try {
+        state.mediaRecorder.start();
+        state.isRecording = true;
+        $('btnMic').classList.add('recording');
+        startTimer();
+    } catch(e) {
+        console.error('start recording error:', e);
+        showTranscribeError('录音启动失败，请重试。');
+    }
+}
+
+function stopRecording() {
+    const mr = state.mediaRecorder;
+    if (!mr) return;
+    state.isRecording = false;
+    $('btnMic').classList.remove('recording');
+    stopTimer();
+    try {
+        if (mr.state === 'recording') mr.stop();
+    } catch(e) {}
+    try { mr.stream.getTracks().forEach(t => t.stop()); } catch(e) {}
+    state.mediaRecorder = null;
+}
+
+async function transcribeAudio(blob) {
+    // 如果录音太短（<0.5秒），忽略
+    if (blob.size < 500) {
+        showTranscribeError('录音时间太短，请按住说话至少半秒。');
+        return;
+    }
+
+    $('confirmModal').classList.add('show');
+    $('transcribingTip').style.display = 'block';
+    $('confirmText').value = '';
+    $('confirmText').disabled = true;
+    $('parsedInfo').innerHTML = '';
+    $('modalConfirm').disabled = true;
+
+    try {
+        const formData = new FormData();
+        const ext = blob.type.includes('mp4') ? 'mp4' : 'webm';
+        formData.append('audio', blob, `recording.${ext}`);
+
+        const resp = await fetch('/api/transcribe', {
+            method: 'POST',
+            body: formData
+        });
+        if (!resp.ok) {
+            const errData = await resp.json().catch(() => ({}));
+            throw new Error(errData.detail || '转写请求失败');
+        }
+        const data = await resp.json();
+        let text = (data.text || '').trim();
+        if (!text) throw new Error('未识别到语音内容');
+        text = applyDict(text);
+        $('confirmText').value = text;
+        updateParsedInfo(text);
+    } catch(err) {
+        console.error('转写失败:', err);
+        $('confirmText').value = '';
+        $('confirmText').placeholder = '转写失败，请在此手动输入...';
+        $('parsedInfo').innerHTML = `<span style="color:var(--danger);">Whisper转写失败：${err.message || '请重试'}<br>可在此手动输入内容。</span>`;
+    } finally {
+        $('transcribingTip').style.display = 'none';
+        $('confirmText').disabled = false;
+        $('modalConfirm').disabled = false;
+    }
+}
+
+function showTranscribeError(msg) {
+    $('confirmModal').classList.add('show');
+    $('transcribingTip').style.display = 'none';
+    $('confirmText').value = '';
+    $('confirmText').disabled = false;
+    $('confirmText').placeholder = '请在此手动输入...';
+    $('modalConfirm').disabled = false;
+    $('parsedInfo').innerHTML = `<span style="color:var(--warning);">${msg}</span>`;
+}
+
+function updateParsedInfo(text) {
+    const date = parseDateFromText(text);
+    const priority = detectPriority(text);
+    const html = `
+        <span class="parsed-label">识别日期：</span>${formatDate(date)}<br>
+        <span class="parsed-label">优先级：</span>${priorityLabel(priority)}
+    `;
+    $('parsedInfo').innerHTML = html;
+}
+
+// ===================== 事件绑定 =====================
+function bindEvents() {
+    // 导航切换
+    document.querySelectorAll('.nav-item').forEach(btn => {
+        btn.addEventListener('click', () => {
+            state.view = btn.dataset.view;
+            if (state.view === 'day') {
+                state.selectedDate = normalizeDate(new Date());
+                state.currentDate = new Date();
+            } else if (state.view === 'month' || state.view === 'year') {
+                state.currentDate = new Date(state.selectedDate);
+            }
+            updateNav();
+            render();
+        });
+    });
+
+    // 今天按钮
+    $('btnToday').addEventListener('click', () => {
+        const today = normalizeDate(new Date());
+        state.selectedDate = today;
+        state.currentDate = new Date();
+        state.view = 'day';
+        updateNav();
+        render();
+    });
+
+    // 左右箭头
+    $('btnPrev').addEventListener('click', () => {
+        if (state.view === 'day') {
+            state.selectedDate.setDate(state.selectedDate.getDate() - 1);
+            state.currentDate = new Date(state.selectedDate);
+        } else if (state.view === 'month') {
+            state.currentDate.setMonth(state.currentDate.getMonth() - 1);
+        } else if (state.view === 'year') {
+            state.currentDate.setFullYear(state.currentDate.getFullYear() - 1);
+        }
+        render();
+    });
+    $('btnNext').addEventListener('click', () => {
+        if (state.view === 'day') {
+            state.selectedDate.setDate(state.selectedDate.getDate() + 1);
+            state.currentDate = new Date(state.selectedDate);
+        } else if (state.view === 'month') {
+            state.currentDate.setMonth(state.currentDate.getMonth() + 1);
+        } else if (state.view === 'year') {
+            state.currentDate.setFullYear(state.currentDate.getFullYear() + 1);
+        }
+        render();
+    });
+
+    // 麦克风按钮 — 长按录音+上滑取消（仿微信语音）
+    const micBtn = $('btnMic');
+    const cancelZone = $('cancelZone');
+    const CANCEL_THRESHOLD = 60;
+    let touchStartY = 0;
+    let isCancelling = false;
+
+    // 状态：pending=等待权限, granted=已授权准备录音
+    let micPermission = 'unknown'; // unknown | pending | granted | denied
+
+    const onRecordStart = (e) => {
+        e.preventDefault();
+        if (state.isRecording) return;
+
+        // 记录坐标
+        touchStartY = (e.touches && e.touches[0]) ? e.touches[0].clientY : e.clientY;
+        isCancelling = false;
+
+        // 显示取消区域
+        cancelZone.classList.add('show');
+        cancelZone.classList.remove('cancelling');
+        cancelZone.textContent = '↑ 上滑取消';
+        cancelZone.style.bottom = '130px';
+
+        // 关键：在用户手势上下文中同步发起 getUserMedia
+        // 使用 .then() 而非 async/await，确保权限请求在事件处理栈内完成
+        if (!navigator.mediaDevices || !window.MediaRecorder) {
+            showTranscribeError('此浏览器不支持录音，请用文字输入。');
+            cancelZone.classList.remove('show');
+            return;
+        }
+
+        if (micPermission === 'denied') {
+            showTranscribeError('麦克风权限已被拒绝，请在系统设置中允许浏览器使用麦克风。');
+            cancelZone.classList.remove('show');
+            return;
+        }
+
+        $('recordHint').textContent = '请求麦克风...';
+        micPermission = 'pending';
+
+        // 同步发起权限请求（不用 await！）
+        navigator.mediaDevices.getUserMedia({ audio: true })
+            .then(stream => {
+                micPermission = 'granted';
+                // 权限拿到了，创建 Recorder 并开始
+                state.mediaRecorder = setupMediaRecorder(stream);
+                startRecordingNow();
+            })
+            .catch(err => {
+                micPermission = 'denied';
+                cancelZone.classList.remove('show', 'cancelling');
+                $('recordHint').textContent = '按住说话';
+                console.error('麦克风错误:', err.name, err.message);
+                let msg;
+                switch(err.name) {
+                    case 'NotAllowedError':
+                    case 'PermissionDeniedError':
+                        msg = '麦克风权限被拒绝。请在系统「设置」→「Safari/浏览器」中允许麦克风。';
+                        break;
+                    case 'NotFoundError':
+                        msg = '未检测到麦克风设备。';
+                        break;
+                    case 'NotReadableError':
+                        msg = '麦克风被占用，请关闭其他语音应用后重试。';
+                        break;
+                    case 'AbortError':
+                        msg = '许可请求被中断，请重试。';
+                        break;
+                    default:
+                        msg = `麦克风不可用：${err.message}`;
+                }
+                showTranscribeError(msg);
+            });
+    };
+
+    const onRecordMove = (e) => {
+        if (!state.isRecording) return;
+        e.preventDefault();
+
+        const y = e.touches ? e.touches[0].clientY : e.clientY;
+        const deltaY = touchStartY - y;
+
+        if (deltaY > CANCEL_THRESHOLD && !isCancelling) {
+            isCancelling = true;
+            micBtn.classList.add('cancelling');
+            cancelZone.classList.add('cancelling');
+            cancelZone.textContent = '松开取消';
+            $('recordHint').textContent = '松开取消';
+        } else if (deltaY <= CANCEL_THRESHOLD && isCancelling) {
+            isCancelling = false;
+            micBtn.classList.remove('cancelling');
+            cancelZone.classList.remove('cancelling');
+            cancelZone.textContent = '↑ 上滑取消';
+            updateTimer();
+        }
+        if (!isCancelling) updateTimer();
+    };
+
+    const onRecordEnd = (e) => {
+        if (!state.isRecording) return;
+        e.preventDefault();
+
+        cancelZone.classList.remove('show', 'cancelling');
+        micBtn.classList.remove('cancelling');
+        $('recordHint').textContent = '按住说话';
+
+        if (isCancelling) {
+            state._cancelRecording = true;
+            stopRecording();
+            isCancelling = false;
+            return;
+        }
+        isCancelling = false;
+        stopRecording();
+    };
+
+    if ('ontouchstart' in window) {
+        micBtn.addEventListener('touchstart', onRecordStart, { passive: false });
+        document.addEventListener('touchmove', onRecordMove, { passive: false });
+        document.addEventListener('touchend', (e) => {
+            if (state.isRecording) onRecordEnd(e);
+        });
+        document.addEventListener('touchcancel', () => {
+            if (state.isRecording) {
+                state._cancelRecording = true;
+                cancelZone.classList.remove('show', 'cancelling');
+                micBtn.classList.remove('cancelling');
+                $('recordHint').textContent = '按住说话';
+                stopRecording();
+            }
+        });
+        micBtn.addEventListener('contextmenu', e => e.preventDefault());
+    } else {
+        micBtn.addEventListener('mousedown', onRecordStart);
+        document.addEventListener('mousemove', onRecordMove);
+        document.addEventListener('mouseup', (e) => {
+            if (state.isRecording) onRecordEnd(e);
+        });
+    }
+    // 快速点击 = 上传音频文件
+    let clickStart = 0;
+    micBtn.addEventListener('pointerdown', () => { clickStart = Date.now(); });
+    micBtn.addEventListener('pointerup', () => {
+        if (Date.now() - clickStart < 300 && !state.isRecording) {
+            $('fileInput').click();
+        }
+    });
+
+    // 文件上传转写
+    $('fileInput').addEventListener('change', async e => {
+        const file = e.target.files[0];
+        if (!file) return;
+        await transcribeAudio(file);
+        e.target.value = '';
+    });
+
+    // 发送按钮
+    $('btnSend').addEventListener('click', () => {
+        const text = $('textInput').value.trim();
+        if (!text) return;
+        openConfirm(text);
+        $('textInput').value = '';
+    });
+    $('textInput').addEventListener('keypress', e => {
+        if (e.key === 'Enter') $('btnSend').click();
+    });
+    // 移动端：输入框聚焦时滚动到可见区域
+    $('textInput').addEventListener('focus', () => {
+        setTimeout(() => {
+            $('textInput').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 300);
+    });
+
+    // 弹窗按钮
+    $('modalClose').addEventListener('click', () => $('confirmModal').classList.remove('show'));
+    $('modalCancel').addEventListener('click', () => $('confirmModal').classList.remove('show'));
+    $('modalConfirm').addEventListener('click', () => {
+        const text = $('confirmText').value.trim();
+        if (!text) return;
+        const date = parseDateFromText(text);
+        addTask(text, date);
+        $('confirmModal').classList.remove('show');
+        state.view = 'day';
+        state.selectedDate = date;
+        updateNav();
+        render();
+    });
+
+    // 词库
+    $('btnBook').addEventListener('click', () => {
+        renderDict();
+        $('dictModal').classList.add('show');
+    });
+    $('dictClose').addEventListener('click', () => $('dictModal').classList.remove('show'));
+    $('dictCloseBtn').addEventListener('click', () => $('dictModal').classList.remove('show'));
+    $('dictAdd').addEventListener('click', () => {
+        const wrong = $('dictWrong').value.trim();
+        const right = $('dictRight').value.trim();
+        if (!wrong || !right) return;
+        state.dict.push({ wrong, right });
+        saveData();
+        $('dictWrong').value = '';
+        $('dictRight').value = '';
+        renderDict();
+    });
+
+    // 确认文本修改时更新解析信息
+    $('confirmText').addEventListener('input', () => {
+        updateParsedInfo($('confirmText').value);
+    });
+}
+
+function openConfirm(text) {
+    $('confirmText').value = text;
+    updateParsedInfo(text);
+    $('transcribingTip').style.display = 'none';
+    $('confirmModal').classList.add('show');
+}
+
+function renderDict() {
+    const list = $('dictList');
+    if (state.dict.length === 0) {
+        list.innerHTML = '<div style="text-align:center;color:var(--text-tertiary);padding:20px;">词库为空<br>在输入框中修改转写文字后发送<br>系统会自动学习</div>';
+        return;
+    }
+    list.innerHTML = state.dict.map((r, i) => `
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:10px;background:var(--bg-primary);border-radius:8px;margin-bottom:8px;">
+            <span>${escapeHtml(r.wrong)} &rarr; ${escapeHtml(r.right)}</span>
+            <button style="background:none;border:none;color:var(--danger);cursor:pointer;font-size:18px;" onclick="deleteDict(${i})">&times;</button>
+        </div>
+    `).join('');
+}
+window.deleteDict = function(idx) {
+    state.dict.splice(idx, 1);
+    saveData();
+    renderDict();
+};
+
+// ===================== 初始化 =====================
+loadData();
+bindEvents();
+updateNav();
+render();
+
+// 移动端键盘适配：键盘弹起时调整可视区域
+if (window.visualViewport) {
+    const body = document.body;
+    const initialHeight = window.innerHeight;
+    window.visualViewport.addEventListener('resize', () => {
+        const vv = window.visualViewport;
+        const diff = initialHeight - vv.height;
+        if (diff > 100) {
+            // 键盘弹出 - 把 body 向上推，避免遮挡输入区
+            body.style.transform = `translateY(-${diff}px)`;
+        } else {
+            body.style.transform = '';
+        }
+    });
+}
+
+// 点击弹窗背景关闭弹窗
+document.getElementById('confirmModal').addEventListener('click', function(e) {
+    if (e.target === this) this.classList.remove('show');
+});
+document.getElementById('dictModal').addEventListener('click', function(e) {
+    if (e.target === this) this.classList.remove('show');
+});
+
+})();
+</script>
+</body>
+</html>
