@@ -1,7 +1,7 @@
 services:
   - type: web
     name: memo-app
-    runtime: docker
-    plan: free
+    env: docker
     dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
     autoDeploy: true
